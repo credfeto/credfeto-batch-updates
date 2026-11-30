@@ -35,15 +35,15 @@ jobs:
       - name: "Copy common scripts"
         shell: bash
         run: |
-          SCRIPTS="${{github.workspace}}/scripts"
-          APP="${{github.workspace}}/${{env.APP_PATH}}"
+          SCRIPTS="${GITHUB_WORKSPACE}/scripts"
+          APP="${GITHUB_WORKSPACE}/${APP_PATH}"
           cp "$SCRIPTS/install-dotnet" "$APP"
           cp "$SCRIPTS/optimise-git" "$APP"
           cp "$SCRIPTS/setup-certificates" "$APP"
           cp "$SCRIPTS/setup-git" "$APP"
           cp "$SCRIPTS/setup-gpg" "$APP"
           mkdir -p "$APP/certs"
-          cp "${{github.workspace}}/nuget/certs"/*.crt "$APP/certs/"
+          cp "${GITHUB_WORKSPACE}/nuget/certs"/*.crt "$APP/certs/"
 
       - name: "Set up Docker Buildx"
         uses: docker/setup-buildx-action@v4.4.1
@@ -58,7 +58,7 @@ jobs:
       - name: "Docker Trust Enable"
         shell: bash
         run: |
-          TRUST="${{env.DOCKER_CONTENT_TRUST}}"
+          TRUST="${DOCKER_CONTENT_TRUST}"
           echo "DOCKER_CONTENT_TRUST_ORIGINAL=${TRUST}" >> "$GITHUB_ENV"
           echo "DOCKER_CONTENT_TRUST=1" >> "$GITHUB_ENV"
 
@@ -85,5 +85,5 @@ jobs:
       - name: "Docker Trust Restore"
         shell: bash
         run: |
-          TRUST="${{env.DOCKER_CONTENT_TRUST_ORIGINAL}}"
+          TRUST="${DOCKER_CONTENT_TRUST_ORIGINAL}"
           echo "DOCKER_CONTENT_TRUST=${TRUST}" >> "$GITHUB_ENV"
