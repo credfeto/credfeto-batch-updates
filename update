@@ -135,10 +135,24 @@ info "Ensuring NuGet.Config is readable by the updater user"
 sudo chown 20000:20000 "$BASEDIR/nuget/NuGet.Config" || die "Could not set ownership of NuGet.Config"
 sudo chmod 600 "$BASEDIR/nuget/NuGet.Config" || die "Could not set permissions of NuGet.Config"
 
+# Cap each updater container so a runaway build (parallel dotnet/VBCSCompiler)
+# is OOM-killed inside its own container instead of taking out the host's
+# systemd user managers. By default the containers in the selected compose
+# file share 80% of the host's RAM equally; set UPDATER_MEM_LIMIT in .env
+# (e.g. 3g) to override.
+if [ -z "$UPDATER_MEM_LIMIT" ]; then
+    MEM_TOTAL_KB="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
+    SERVICE_COUNT="$(grep -c '^    image:' "$COMPOSE_FILE")"
+    [ -n "$MEM_TOTAL_KB" ] || die "Could not read MemTotal from /proc/meminfo"
+    [ "$SERVICE_COUNT" -gt 0 ] || die "No services found in $COMPOSE_FILE"
+    UPDATER_MEM_LIMIT="$((MEM_TOTAL_KB * 80 / 100 / SERVICE_COUNT / 1024))m"
+fi
+info "UPDATER_MEM_LIMIT: $UPDATER_MEM_LIMIT per container"
+
 info "Updating docker: $COMPOSE_FILE"
 sudo docker compose --file "$COMPOSE_FILE" pull || die "Failed to pull images"
 
-sudo docker compose --file "$COMPOSE_FILE" up -d --remove-orphans || die "Failed to bring up services"
+sudo env UPDATER_MEM_LIMIT="$UPDATER_MEM_LIMIT" docker compose --file "$COMPOSE_FILE" up -d --remove-orphans || die "Failed to bring up services"
 
 info "Removing old images"
 sudo docker image prune -f || die "Failed to prune old images"
