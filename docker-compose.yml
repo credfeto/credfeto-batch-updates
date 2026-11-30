@@ -4,6 +4,8 @@ services:
   templates:
     image: ghcr.io/credfeto/dev-templates:latest
     restart: always
+    mem_limit: ${UPDATER_MEM_LIMIT:-2g}
+    memswap_limit: ${UPDATER_MEM_LIMIT:-2g}
     stop_grace_period: 5s
     stop_signal: SIGINT
     environment:
@@ -40,6 +42,8 @@ services:
   packages:
     image: ghcr.io/credfeto/dev-packages:latest
     restart: always
+    mem_limit: ${UPDATER_MEM_LIMIT:-2g}
+    memswap_limit: ${UPDATER_MEM_LIMIT:-2g}
     stop_grace_period: 5s
     stop_signal: SIGINT
     environment:
@@ -75,6 +79,8 @@ services:
   cleanup:
     image: ghcr.io/credfeto/dev-cleanup:latest
     restart: always
+    mem_limit: ${UPDATER_MEM_LIMIT:-2g}
+    memswap_limit: ${UPDATER_MEM_LIMIT:-2g}
     stop_grace_period: 5s
     stop_signal: SIGINT
     environment:
@@ -110,6 +116,8 @@ services:
   dependencies:
     image: ghcr.io/credfeto/dev-dependencies:latest
     restart: always
+    mem_limit: ${UPDATER_MEM_LIMIT:-2g}
+    memswap_limit: ${UPDATER_MEM_LIMIT:-2g}
     stop_grace_period: 5s
     stop_signal: SIGINT
     environment:
