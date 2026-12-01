@@ -16,7 +16,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Firewall: proxies' DMZ VLAN addresses allowed alongside Servers VLAN ones, for a gradual move
 - Host egress lockdown (`firewall/configure`, kept current by a timer); observe-only until enforced
 ### Added
-- Updater containers are memory-capped: 80% of host RAM split equally (override: UPDATER_MEM_LIMIT)
+- Updater containers are memory-capped: 80% of host RAM each (override: UPDATER_MEM_LIMIT)
 ### Fixed
 - egress takes a lock and uses a unique temp file, so concurrent runs no longer FileNotFoundError
 - Egress firewall is one nftables table loaded atomically, so a killed reload can't cut the host
