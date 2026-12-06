@@ -15,6 +15,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Updater images opt out of .NET telemetry and cloud metadata probes; egress rejects 169.254.169.254
 - Firewall: proxies' DMZ VLAN addresses allowed alongside Servers VLAN ones, for a gradual move
 - Host egress lockdown (`firewall/configure`, kept current by a timer); observe-only until enforced
+- Pinned GitHub Actions in the Docker image build workflows to commit SHAs
 ### Added
 - Updater containers are memory-capped: 80% of host RAM each (override: UPDATER_MEM_LIMIT)
 ### Fixed
