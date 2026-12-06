@@ -75,6 +75,7 @@ RUN \
            "updater" && \
     echo 'updater ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/01_updater
 
+# hadolint ignore=DL3066
 USER updater
 
 RUN \

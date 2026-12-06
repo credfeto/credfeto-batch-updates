@@ -6,10 +6,10 @@ Docker compose for updating repos
 
 `firewall/` locks the dev-upgrader host's egress down with one nftables table, `inet upd_egress`, built and loaded by `firewall/egress`. It is separate from `./update`, which runs every five minutes to keep the updaters current and never touches the firewall.
 
-| Chain               | Traffic                     | Allowed                                                                                                                                                                       |
-|---------------------|-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `host_out`          | host -> anywhere            | DNS to the fleet's DNS servers, NTP to the router, HTTPS to the proxies, journald uploads to monitoring, GitHub, ghcr.io, Docker Hub, Cloudflare, chaotic-aur, pkgstats, the Arch WKD, ICMP |
-| `docker_fwd`        | containers -> outside world | DNS, HTTPS to the proxies (the dev package caches), GitHub over SSH and HTTPS, ghcr.io, api.nuget.org, the .NET downloads, Cloudflare                                         |
+| Chain        | Traffic                     | Allowed                                                                                                                                                                                     |
+|--------------|-----------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `host_out`   | host -> anywhere            | DNS to the fleet's DNS servers, NTP to the router, HTTPS to the proxies, journald uploads to monitoring, GitHub, ghcr.io, Docker Hub, Cloudflare, chaotic-aur, pkgstats, the Arch WKD, ICMP |
+| `docker_fwd` | containers -> outside world | DNS, HTTPS to the proxies (the dev package caches), GitHub over SSH and HTTPS, ghcr.io, api.nuget.org, the .NET downloads, Cloudflare                                                       |
 
 The whole table, address sets included, is replaced in a single `nft -f` transaction: a refresh never makes firewalld reload, and a ruleset that fails to load leaves the previous one in place. firewalld keeps the host's base zones and never sees this table. Ingress needs nothing extra: the containers publish no ports, and SSH is left to the host's base configuration.
 
