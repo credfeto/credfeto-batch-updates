@@ -35,6 +35,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Push dev container images to ghcr.io/credfeto instead of the private registry; compose updated
 - Each updater runs remote prune, reflog expire and gc at most weekly, on its own GIT_OPTIMIZE_DAY
 - Weekly git optimisation is done once every repo was attempted, so one failure doesn't rerun all
+- optimise-git processes repositories in parallel (concurrency of nproc / 2)
 ### Deprecated
 ### Removed
 ### Deployment Changes
