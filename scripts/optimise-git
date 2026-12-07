@@ -13,8 +13,72 @@ info() {
     printf '\n\033[32m→\033[0m %s\n' "$*"
 }
 
+# Workers run as separate processes, so failures are appended to a shared file
+# that the parent reads once every repo has been attempted; a failed step is
+# recorded and the remaining repos are still processed, so one broken repo does
+# not stop the others being optimised.
+record_failure() {
+  info "FAILED: $2 in $1"
+  printf '%s: %s\n' "$1" "$2" >> "$FAILURE_FILE"
+}
+
+optimise_repo() {
+  CURRENT_DIR=$1
+
+  info "Optimising $CURRENT_DIR..."
+
+  info "Clearing locks..."
+  find "$CURRENT_DIR/.git" -name "*.lock" -delete || record_failure "$CURRENT_DIR" "clearing locks"
+
+  if [ "$WEEKLY_ONLY" = 0 ] || [ "$RUN_WEEKLY" = 1 ]; then
+    info "Cleaning working tree..."
+    git -C "$CURRENT_DIR" clean -fdx || record_failure "$CURRENT_DIR" "cleaning working tree"
+  fi
+
+  if [ "$RUN_WEEKLY" = 1 ]; then
+    info "Pruning remotes..."
+    # Partial output from a failed listing is discarded so no remote is pruned.
+    REMOTES=$(git -C "$CURRENT_DIR" remote) || { REMOTES=""; record_failure "$CURRENT_DIR" "listing remotes"; }
+    for REMOTE in $REMOTES
+    do
+      info "Pruning $REMOTE..."
+      git -C "$CURRENT_DIR" remote prune "$REMOTE" || record_failure "$CURRENT_DIR" "pruning remote $REMOTE"
+    done
+
+    info "Expiring reflog..."
+    git -C "$CURRENT_DIR" reflog expire --expire=1.month.ago --all || record_failure "$CURRENT_DIR" "expiring reflog"
+    info "Garbage collecting..."
+    git -C "$CURRENT_DIR" gc --prune=now --force --quiet || record_failure "$CURRENT_DIR" "garbage collecting"
+  fi
+}
+
+# Every line is prefixed with the repo so interleaved output from parallel
+# workers stays attributable; printf writes each line in a single write so lines
+# from different workers are not torn.
+prefix_lines() {
+  while IFS= read -r LINE || [ -n "$LINE" ]
+  do
+    printf '%s: %s\n' "$1" "$LINE"
+  done
+}
+
 MARKER_FILE=$1
 [ -z "$MARKER_FILE" ] && die "Marker file not specified"
+
+# Worker mode inherits RUN_WEEKLY, WEEKLY_ONLY and FAILURE_FILE from the parent
+# rather than recomputing them, so every repo in a run sees the same decision
+# even when the run straddles midnight. A worker exits 0 once its failures are
+# in the file, so xargs keeps dispatching the remaining repos.
+if [ "$2" = "--worker" ]; then
+  REPO_DIR=$3
+  [ -z "$REPO_DIR" ] && die "Worker repo not specified"
+  [ -d "$REPO_DIR/.git" ] || die "Worker repo is not a git clone: $REPO_DIR"
+  [ -z "$FAILURE_FILE" ] && die "Worker failure file not specified"
+  [ -z "$RUN_WEEKLY" ] && die "Worker weekly decision not specified"
+  [ -z "$WEEKLY_ONLY" ] && die "Worker weekly-only mode not specified"
+  optimise_repo "$REPO_DIR" 2>&1 | prefix_lines "$REPO_DIR"
+  exit 0
+fi
 
 # --weekly-only skips the per-cycle working tree clean unless the weekly steps
 # are due; stale locks are still cleared on every call, so a leftover lock
@@ -42,44 +106,23 @@ else
   RUN_WEEKLY=1
 fi
 
-# A failed step is recorded and the remaining repos are still processed, so one
-# broken repo does not stop the others being optimised.
-FAILURES=""
+FAILURE_FILE=$(mktemp) || die "Could not create failure file"
+trap 'rm -f "$FAILURE_FILE"' EXIT
+trap 'exit 1' HUP INT TERM
+export FAILURE_FILE RUN_WEEKLY WEEKLY_ONLY
 
-record_failure() {
-  info "FAILED: $2 in $1"
-  FAILURES="${FAILURES:+$FAILURES; }$1: $2"
-}
+# Half the processors keeps the host responsive for the update work that
+# shares it, while still optimising several repos at once.
+CPUS=$(nproc) || CPUS=2
+JOBS=$((CPUS / 2))
+[ "$JOBS" -lt 1 ] && JOBS=1
 
-for CURRENT_DIR in $(find /local/work/* -maxdepth 2 -path /local/work/tmp -prune -o -name .cache -prune -o -type d -name .git -prune -print | sed 's|/\.git$||' | sort -u)
-do
-  info "Optimising $CURRENT_DIR..."
-
-  info "Clearing locks..."
-  find "$CURRENT_DIR/.git" -name "*.lock" -delete || record_failure "$CURRENT_DIR" "clearing locks"
-
-  if [ "$WEEKLY_ONLY" = 0 ] || [ "$RUN_WEEKLY" = 1 ]; then
-    info "Cleaning working tree..."
-    git -C "$CURRENT_DIR" clean -fdx || record_failure "$CURRENT_DIR" "cleaning working tree"
-  fi
-
-  if [ "$RUN_WEEKLY" = 1 ]; then
-    info "Pruning remotes..."
-    # Partial output from a failed listing is discarded so no remote is pruned.
-    REMOTES=$(git -C "$CURRENT_DIR" remote) || { REMOTES=""; record_failure "$CURRENT_DIR" "listing remotes"; }
-    for REMOTE in $REMOTES
-    do
-      info "Pruning $REMOTE..."
-      git -C "$CURRENT_DIR" remote prune "$REMOTE" || record_failure "$CURRENT_DIR" "pruning remote $REMOTE"
-    done
-
-    info "Expiring reflog..."
-    git -C "$CURRENT_DIR" reflog expire --expire=1.month.ago --all || record_failure "$CURRENT_DIR" "expiring reflog"
-    info "Garbage collecting..."
-    git -C "$CURRENT_DIR" gc --prune=now --force --quiet || record_failure "$CURRENT_DIR" "garbage collecting"
-  fi
-
-done
+info "Optimising repos with $JOBS parallel jobs..."
+find /local/work/* -maxdepth 2 -path /local/work/tmp -prune -o -name .cache -prune -o -type d -name .git -prune -print0 \
+  | sed -z 's|/\.git$||' \
+  | sort -zu \
+  | xargs -0 -r -n 1 -P "$JOBS" "$0" "$MARKER_FILE" --worker \
+  || record_failure "/local/work" "running repo workers"
 
 # The marker is written even when a step failed, so one broken repo does not make
 # the weekly steps rerun across every repo on each cycle of the optimise day; the
@@ -87,6 +130,15 @@ done
 if [ "$RUN_WEEKLY" = 1 ]; then
   printf '%s\n' "$WEEK" > "$MARKER_FILE" || record_failure "$MARKER_FILE" "writing marker file"
 fi
+
+FAILURES=""
+SORTED_FAILURES=$(sort "$FAILURE_FILE") || die "Could not read failure file"
+while IFS= read -r FAILURE
+do
+  FAILURES="${FAILURES:+$FAILURES; }$FAILURE"
+done <<EOF
+$SORTED_FAILURES
+EOF
 
 if [ -n "$FAILURES" ]; then
   die "Repo optimisation failed: $FAILURES"
