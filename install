@@ -19,16 +19,16 @@ info "Script Dir: $BASEDIR"
 [ -f "$BASEDIR/.env" ] || die ".env is required"
 
 info "Updating systemd scripts"
-sudo cp "$BASEDIR/systemd-unit/credfeto-batch-updates.service" /etc/systemd/system/
-sudo cp "$BASEDIR/systemd-unit/credfeto-batch-updates.timer" /etc/systemd/system/
+sudo cp "$BASEDIR/systemd-unit/credfeto-batch-updates.service" /etc/systemd/system/ || die "Could not copy credfeto-batch-updates.service"
+sudo cp "$BASEDIR/systemd-unit/credfeto-batch-updates.timer" /etc/systemd/system/ || die "Could not copy credfeto-batch-updates.timer"
 
 info "systemd reload"
-sudo systemctl daemon-reload
+sudo systemctl daemon-reload || die "Could not reload systemd"
 
 info "Enable credfeto-batch-updates.timer"
-sudo systemctl enable credfeto-batch-updates.timer
+sudo systemctl enable credfeto-batch-updates.timer || die "Could not enable credfeto-batch-updates.timer"
 
 info "Start credfeto-batch-updates.timer"
-sudo systemctl start credfeto-batch-updates.timer
+sudo systemctl start credfeto-batch-updates.timer || die "Could not start credfeto-batch-updates.timer"
 
 success "Done"
