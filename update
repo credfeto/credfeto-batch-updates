@@ -23,7 +23,7 @@ cd "$BASEDIR" || die "Could not change to $BASEDIR"
 [ -f "$BASEDIR/nuget/NuGet.Config" ] || die "$BASEDIR/nuget/NuGet.Config is required"
 
 info "Updating Repo"
-git pull
+git pull || die "git pull failed"
 
 info "Using $BASEDIR/.env"
 # shellcheck source=/dev/null
@@ -65,29 +65,12 @@ COMPOSE_FILE="$BASEDIR/docker-compose.yml"
 [ "$COMPOSE_PROFILE" = "alt" ] && COMPOSE_FILE="$BASEDIR/docker-compose.alt.yml"
 
 info "Copying scripts to containers"
-cp "$BASEDIR/scripts/install-dotnet" "$BASEDIR/cleanup/"
-cp "$BASEDIR/scripts/optimise-git" "$BASEDIR/cleanup/"
-cp "$BASEDIR/scripts/setup-git" "$BASEDIR/cleanup/"
-cp "$BASEDIR/scripts/setup-gpg" "$BASEDIR/cleanup/"
-cp "$BASEDIR/scripts/setup-certificates" "$BASEDIR/cleanup/"
-
-cp "$BASEDIR/scripts/install-dotnet" "$BASEDIR/dependencies/"
-cp "$BASEDIR/scripts/optimise-git" "$BASEDIR/dependencies/"
-cp "$BASEDIR/scripts/setup-git" "$BASEDIR/dependencies/"
-cp "$BASEDIR/scripts/setup-gpg" "$BASEDIR/dependencies/"
-cp "$BASEDIR/scripts/setup-certificates" "$BASEDIR/dependencies/"
-
-cp "$BASEDIR/scripts/install-dotnet" "$BASEDIR/packages/"
-cp "$BASEDIR/scripts/optimise-git" "$BASEDIR/packages/"
-cp "$BASEDIR/scripts/setup-git" "$BASEDIR/packages/"
-cp "$BASEDIR/scripts/setup-gpg" "$BASEDIR/packages/"
-cp "$BASEDIR/scripts/setup-certificates" "$BASEDIR/packages/"
-
-cp "$BASEDIR/scripts/install-dotnet" "$BASEDIR/templates/"
-cp "$BASEDIR/scripts/optimise-git" "$BASEDIR/templates/"
-cp "$BASEDIR/scripts/setup-git" "$BASEDIR/templates/"
-cp "$BASEDIR/scripts/setup-gpg" "$BASEDIR/templates/"
-cp "$BASEDIR/scripts/setup-certificates" "$BASEDIR/templates/"
+# Sort order: alphabetical, ascending, case-insensitive (roles and scripts)
+for ROLE in cleanup dependencies packages templates; do
+    for SCRIPT in install-dotnet optimise-git setup-certificates setup-git setup-gpg; do
+        cp "$BASEDIR/scripts/$SCRIPT" "$BASEDIR/$ROLE/" || die "Could not copy $SCRIPT to $ROLE"
+    done
+done
 
 info "Ensuring cache/tracking directories are owned by the updater user"
 # The updater user inside each image is a fixed uid/gid (20000:20000, see

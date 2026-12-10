@@ -1,14 +1,27 @@
 #! /bin/sh
 
-sudo rm -fr cache/templateupdate/personal/*
-sudo rm -fr cache/templateupdate/funfair/*
-sudo rm -fr cache/packageupdate/personal/*
-sudo rm -fr cache/packageupdate/funfair/*
+die() {
+    printf '\n\033[31m✗\033[0m %s\n' "$*" >&2
+    exit 1
+}
 
-sudo rm -fr tracking/templateupdate/personal/*
-sudo rm -fr tracking/templateupdate/funfair/*
-sudo rm -fr tracking/packageupdate/personal/*
-sudo rm -fr tracking/packageupdate/funfair/*
+info() {
+    printf '\n\033[32m→\033[0m %s\n' "$*"
+}
+
+info "Clearing cache and tracking directories"
+# Sort order: alphabetical, ascending, case-insensitive
+for DIR in \
+    cache/packageupdate/funfair \
+    cache/packageupdate/personal \
+    cache/templateupdate/funfair \
+    cache/templateupdate/personal \
+    tracking/packageupdate/funfair \
+    tracking/packageupdate/personal \
+    tracking/templateupdate/funfair \
+    tracking/templateupdate/personal; do
+    sudo rm -fr "$DIR"/* || die "Could not clear $DIR"
+done
 
 
 ## TODO
@@ -16,6 +29,7 @@ sudo rm -fr tracking/packageupdate/funfair/*
 # * code-cleanup
 # * Simplify folders and what needs to be set up
 
-sudo docker compose rm -f
-sudo docker image prune --all --force
-sudo docker compose build && sudo docker compose up
+sudo docker compose rm -f || die "Failed to remove containers"
+sudo docker image prune --all --force || die "Failed to prune images"
+sudo docker compose build || die "Failed to build images"
+sudo docker compose up || die "Failed to bring up services"
