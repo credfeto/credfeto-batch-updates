@@ -31,6 +31,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - optimise-git no longer optimises leftover git repositories in /local/work/tmp
 - Weekly git optimisation marker no longer records the prior ISO week when a run straddles midnight
 - Docker image build workflows read the workspace and env values from the environment in run bodies
+- optimise-git fails when /local/work is missing or unreadable instead of reporting success
 ### Changed
 - Push dev container images to ghcr.io/credfeto instead of the private registry; compose updated
 - Each updater runs remote prune, reflog expire and gc at most weekly, on its own GIT_OPTIMIZE_DAY
