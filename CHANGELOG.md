@@ -34,6 +34,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - optimise-git fails when /local/work is missing or unreadable instead of reporting success
 - optimise-git: fail fast when the weekly marker cannot be written
 - Stop temporary directories piling up under /local/work/tmp in the updaters
+- install, update and run scripts now fail when a command fails
 ### Changed
 - Push dev container images to ghcr.io/credfeto instead of the private registry; compose updated
 - Each updater runs remote prune, reflog expire and gc at most weekly, on its own GIT_OPTIMIZE_DAY
