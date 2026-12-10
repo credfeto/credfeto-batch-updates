@@ -38,6 +38,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Each updater runs remote prune, reflog expire and gc at most weekly, on its own GIT_OPTIMIZE_DAY
 - Weekly git optimisation is done once every repo was attempted, so one failure doesn't rerun all
 - optimise-git processes repositories in parallel (concurrency of nproc / 2)
+- optimise-git: skip .git/objects and match files only when clearing stale locks
 ### Deprecated
 ### Removed
 ### Deployment Changes
