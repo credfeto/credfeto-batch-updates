@@ -28,7 +28,7 @@ optimise_repo() {
   info "Optimising $CURRENT_DIR..."
 
   info "Clearing locks..."
-  find "$CURRENT_DIR/.git" -name "*.lock" -delete || record_failure "$CURRENT_DIR" "clearing locks"
+  find "$CURRENT_DIR/.git" -path "$CURRENT_DIR/.git/objects" -prune -o -type f -name "*.lock" -exec rm -f {} + || record_failure "$CURRENT_DIR" "clearing locks"
 
   if [ "$WEEKLY_ONLY" = 0 ] || [ "$RUN_WEEKLY" = 1 ]; then
     info "Cleaning working tree..."
