@@ -40,13 +40,14 @@ extract_dotnet_package() {
     local out_path="$2"
 
     local temp_out_path
-    temp_out_path="$(mktemp -d "$temporary_file_template")"
+    temp_out_path="$(mktemp -d "$temporary_file_template")" || die "Could not create temp directory"
 
     info "Extracting..."
     local failed=false
     tar -xvzf "$zip_path" -C "$temp_out_path" > /dev/null || failed=true
 
     if [ "$failed" = true ]; then
+      sudo rm -rf -- "$temp_out_path"
       sudo rm -f "$zip_path" && say_verbose "Temporary archive file $zip_path was removed"
       die "Extraction failed"
     fi
@@ -76,7 +77,7 @@ copy_files_or_dirs_from_list() {
     out_path="$(remove_trailing_slash "$2")"
     local override="$3"
     local override_switch
-    override_switch="$(get_cp_options "$override")"
+    override_switch="$(get_cp_options "$override")" || die "Could not determine cp options"
 
     cat | uniq | while read -r file_path; do
         local path
@@ -103,7 +104,10 @@ get_cp_options() {
         override_switch="-n"
 
         local tmp_dir
-        tmp_dir="$(sudo mktemp -d)"
+        tmp_dir="$(sudo mktemp -d)" || die "Could not create temp directory"
+        # RETURN rather than EXIT: the trap must not replace the sourcing
+        # updater's EXIT trap, and it clears itself so it only fires here.
+        trap 'sudo rm -rf -- "$tmp_dir"; trap - RETURN' RETURN
         local tmp_file="$tmp_dir/testfile"
         local tmp_file2="$tmp_dir/testfile2"
 
@@ -112,9 +116,6 @@ get_cp_options() {
         if sudo cp -u "$tmp_file" "$tmp_file2" 2>/dev/null; then
             override_switch="-u"
         fi
-
-        sudo rm -f "$tmp_file" "$tmp_file2"
-        sudo rm -rf "$tmp_dir"
     fi
 
     echo "$override_switch"
