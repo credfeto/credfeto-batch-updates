@@ -117,6 +117,11 @@ CPUS=$(nproc) || CPUS=2
 JOBS=$((CPUS / 2))
 [ "$JOBS" -lt 1 ] && JOBS=1
 
+# A missing or unreadable work directory would otherwise look like "no repos",
+# report success and write the weekly marker, silently skipping that week's gc.
+# Errors from find on individual subdirectories remain tolerated.
+[ -d /local/work ] && [ -r /local/work ] && [ -x /local/work ] || die "Work directory is missing or unreadable: /local/work"
+
 info "Optimising repos with $JOBS parallel jobs..."
 find /local/work/* -maxdepth 2 -path /local/work/tmp -prune -o -name .cache -prune -o -type d -name .git -prune -print0 \
   | sed -z 's|/\.git$||' \
