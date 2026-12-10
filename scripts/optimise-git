@@ -122,6 +122,16 @@ JOBS=$((CPUS / 2))
 # Errors from find on individual subdirectories remain tolerated.
 [ -d /local/work ] && [ -r /local/work ] && [ -x /local/work ] || die "Work directory is missing or unreadable: /local/work"
 
+# If the marker cannot be written, the weekly steps would run across every repo
+# and then fail to record that they ran, so the next cycle would repeat them all
+# day. Probe the marker's location first and fail fast before doing any of that.
+if [ "$RUN_WEEKLY" = 1 ]; then
+  MARKER_PROBE="$MARKER_FILE.tmp.$$"
+  printf '%s\n' "$WEEK" > "$MARKER_PROBE" || die "Weekly marker cannot be written, not running weekly optimisation: $MARKER_FILE"
+  rm -f "$MARKER_PROBE" || die "Weekly marker probe file could not be removed: $MARKER_PROBE"
+  [ ! -e "$MARKER_FILE" ] || [ -w "$MARKER_FILE" ] || die "Weekly marker is not writable, not running weekly optimisation: $MARKER_FILE"
+fi
+
 info "Optimising repos with $JOBS parallel jobs..."
 find /local/work/* -maxdepth 2 -path /local/work/tmp -prune -o -name .cache -prune -o -type d -name .git -prune -print0 \
   | sed -z 's|/\.git$||' \
