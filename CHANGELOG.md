@@ -17,6 +17,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Host egress lockdown (`firewall/configure`, kept current by a timer); observe-only until enforced
 - Pinned GitHub Actions in the Docker image build workflows to commit SHAs
 ### Added
+- scripts/clear-nuget-cache empties every NuGet local folder so the next restore starts clean
 - Updater containers are memory-capped: 80% of host RAM each (override: UPDATER_MEM_LIMIT)
 ### Fixed
 - egress takes a lock and uses a unique temp file, so concurrent runs no longer FileNotFoundError
