@@ -1,0 +1,45 @@
+#! /bin/sh
+
+die() {
+    printf '\n\033[31m✗\033[0m %s\n' "$*" >&2
+    exit 1
+}
+
+success() {
+    printf '\n\033[32m✓\033[0m %s\n' "$*"
+}
+
+info() {
+    printf '\n\033[32m→\033[0m %s\n' "$*"
+}
+
+# Empties every NuGet local folder (http-cache, global-packages, temp,
+# plugins-cache) so the next restore fetches everything from the feeds, the
+# same as a fresh machine. Each folder is emptied, not removed, so its path
+# stays valid for anything that has it open.
+command -v dotnet > /dev/null || die "dotnet is not on PATH"
+
+LOCALS=$(dotnet nuget locals all --list) || die "Could not list the NuGet local folders"
+
+FAILED=0
+while IFS= read -r LINE
+do
+    [ -z "$LINE" ] && continue
+    # Each line is "<name>: <path>"; the path may contain spaces.
+    NAME=${LINE%%: *}
+    FOLDER=${LINE#*: }
+    [ "$NAME" = "$LINE" ] && continue
+    case "$FOLDER" in
+        /?*) ;;
+        *) info "Skipping $NAME: not an absolute path: $FOLDER"; continue ;;
+    esac
+    [ -d "$FOLDER" ] || { info "Skipping $NAME: $FOLDER does not exist"; continue; }
+    info "Emptying $NAME: $FOLDER"
+    find "$FOLDER" -mindepth 1 -maxdepth 1 -exec rm -rf {} + || { info "FAILED to empty $FOLDER"; FAILED=1; }
+done <<LIST
+$LOCALS
+LIST
+
+[ "$FAILED" = 0 ] || die "Some NuGet local folders could not be emptied"
+
+success "NuGet local folders emptied"
