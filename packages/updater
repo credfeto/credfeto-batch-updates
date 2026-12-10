@@ -44,14 +44,32 @@ info "Release: $RELEASE"
 # mounted read-only and left to the host to provision correctly.
 chmod 700 "$HOME/.gnupg" || die "Could not ensure .gnupg permissions"
 
+# Each container has its own /local/work mount, so anything under its temp root
+# was left by an earlier run of this updater that was killed before its EXIT
+# trap could run (SIGKILL, OOM kill, host crash).
+STALE_TMP_ROOT="/local/work/tmp"
+if [ "${TMPDIR:-}" = "$STALE_TMP_ROOT" ] && [ -d "$STALE_TMP_ROOT" ]; then
+  info "Removing stale temp directories from $STALE_TMP_ROOT"
+  find "$STALE_TMP_ROOT" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + || info "Could not remove every stale temp directory"
+fi
+
 # Ensure that TMP environment variables are set up as used by dotnet and tests
 export TMP
-TMP=$(mktemp -d)
+TMP=$(mktemp -d) || die "Could not create temp directory"
+[ -d "$TMP" ] || die "Could not create temp directory"
+
+CHILD_PID=""
+
+stop_child() {
+  [ -n "$CHILD_PID" ] && kill -TERM "$CHILD_PID" 2>/dev/null
+  return 0
+}
+
 # Remove our own temp dir however the script ends; explicit TERM/INT traps are
 # needed because as PID 1 the script ignores signals it has no handler for.
 trap '[ -n "${TMP:-}" ] && rm -rf -- "$TMP"' EXIT
-trap 'exit 143' TERM
-trap 'exit 130' INT
+trap 'stop_child; exit 143' TERM
+trap 'stop_child; exit 130' INT
 export TEMP=$TMP
 export TMPDIR=$TMP
 
@@ -84,7 +102,42 @@ export MSBUILDTERMINALLOGGER="auto"
 
 export PATH=$PATH:$DOTNET_ROOT
 
-while sleep 120; do
+# bash defers a trap until the foreground command returns, which for sleep or
+# the update would outlast docker's stop grace period; waiting on a background
+# child lets the TERM/INT trap run at once.
+wait_for() {
+  "$@" &
+  CHILD_PID=$!
+  wait "$CHILD_PID"
+  local status=$?
+  CHILD_PID=""
+  return "$status"
+}
+
+# Returns 1 when the command fails and 2 when only tee fails.
+run_logged() {
+  local log_file="$1"
+  shift
+  "$@" 2>&1 | tee "$log_file"
+  local pipe_status=("${PIPESTATUS[@]}")
+  [ "${pipe_status[0]}" -eq 0 ] || return 1
+  [ "${pipe_status[1]}" -eq 0 ] || return 2
+}
+
+run_update() {
+  info "Running tool"
+  "$DOTNET_ROOT/dotnet" updaterepo \
+        update-packages \
+            --repositories "${REPOS_LIST}" \
+            --work "${WORK}" \
+            --tracking "${TRACKING_FILE}" \
+            --packages "${PACKAGES}" \
+            --cache "${PACKAGE_CACHE}" \
+            --template "${TEMPLATE}" \
+            --release "${RELEASE}"
+}
+
+while wait_for sleep 120; do
 
   cd "$HOME" || die "Could not switch to $HOME"
 
@@ -152,20 +205,9 @@ while sleep 120; do
   # Run before the update so stale git locks left by an earlier cycle are cleared before it uses the repos.
   "$BASEDIR/optimise-git" "${LOG_BASE}.optimise" || die "GIT optimise failed"
 
-  {
-    info "Running tool"
-    "$DOTNET_ROOT/dotnet" updaterepo \
-          update-packages \
-              --repositories "${REPOS_LIST}" \
-              --work "${WORK}" \
-              --tracking "${TRACKING_FILE}" \
-              --packages "${PACKAGES}" \
-              --cache "${PACKAGE_CACHE}" \
-              --template "${TEMPLATE}" \
-              --release "${RELEASE}"
-  } 2>&1 | tee "${LOG_FILE}"
-  PIPE_STATUS=("${PIPESTATUS[@]}")
-  [ "${PIPE_STATUS[0]}" -eq 0 ] || die "Update failed"
-  [ "${PIPE_STATUS[1]}" -eq 0 ] || die "Update failed (tee)"
+  wait_for run_logged "${LOG_FILE}" run_update
+  UPDATE_STATUS=$?
+  [ "$UPDATE_STATUS" -ne 2 ] || die "Update failed (tee)"
+  [ "$UPDATE_STATUS" -eq 0 ] || die "Update failed"
   success "Done"
 done
