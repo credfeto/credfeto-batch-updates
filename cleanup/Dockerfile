@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-noble
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 WORKDIR /usr/src/app
 
@@ -14,8 +14,14 @@ COPY certs ./certs
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # Install prerequisites.
-# Note fonts required for SixLabours.Fonts
+# Note fonts required for SixLabours.Fonts; ttf-mscorefonts-installer is in
+# Debian's contrib component, which debian:trixie-slim does not enable.
+# The libraries the .NET runtime needs (formerly supplied by the
+# mcr.microsoft.com/dotnet/runtime-deps image) are listed explicitly:
+# libc6, libgcc-s1, libicu76, libssl3t64, libstdc++6, tzdata, zlib1g.
 RUN \
+    sed -i 's/^Components: main$/Components: main contrib/' /etc/apt/sources.list.d/debian.sources && \
+    grep -q '^Components: main contrib$' /etc/apt/sources.list.d/debian.sources && \
     apt-get update && \
     apt-get upgrade -y && \
     echo ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true | debconf-set-selections && \
@@ -23,12 +29,20 @@ RUN \
     apt-get install -y --no-install-recommends \
         bash \
         ca-certificates \
-        curl  \
+        curl \
         git \
         gnupg \
         jq \
+        libc6 \
+        libgcc-s1 \
+        libicu76 \
+        libssl3t64 \
+        libstdc++6 \
         openssh-client \
-        sudo && \
+        procps \
+        sudo \
+        tzdata \
+        zlib1g && \
     apt-get autoremove -y && \
     apt-get clean
 
@@ -40,7 +54,9 @@ RUN \
     ssh -V && \
     gpg --version && \
     jq --version && \
-    git --version
+    git --version && \
+    command -v pidof && \
+    find /usr/share/fonts/truetype/msttcorefonts -iname 'arial*.ttf' | grep -q .
 
 # Install custom CA certificates for internal package feeds into the
 # system trust store at build time, avoiding the need for runtime write
