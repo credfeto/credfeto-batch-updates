@@ -54,10 +54,21 @@ extract_dotnet_package() {
 
     info "Installing..."
     local folders_with_version_regex='^.*/[0-9]+\.[0-9]+[^/]+/'
+    local statuses
     find "$temp_out_path" -type f | grep -Eo "$folders_with_version_regex" | sort | copy_files_or_dirs_from_list "$temp_out_path" "$out_path" false
-    find "$temp_out_path" -type f | grep -Ev "$folders_with_version_regex" | copy_files_or_dirs_from_list "$temp_out_path" "$out_path" "$override_non_versioned_files"
+    statuses=("${PIPESTATUS[@]}")
+    # grep exits 1 when nothing matches, which is not a failure here
+    if [ "${statuses[0]}" -ne 0 ] || [ "${statuses[1]}" -gt 1 ] || [ "${statuses[2]}" -ne 0 ] || [ "${statuses[3]}" -ne 0 ]; then
+        die "Could not install versioned files (find/grep/sort/copy exit codes: ${statuses[*]})"
+    fi
 
-    sudo rm -rf "$temp_out_path"
+    find "$temp_out_path" -type f | grep -Ev "$folders_with_version_regex" | copy_files_or_dirs_from_list "$temp_out_path" "$out_path" "$override_non_versioned_files"
+    statuses=("${PIPESTATUS[@]}")
+    if [ "${statuses[0]}" -ne 0 ] || [ "${statuses[1]}" -gt 1 ] || [ "${statuses[2]}" -ne 0 ]; then
+        die "Could not install non-versioned files (find/grep/copy exit codes: ${statuses[*]})"
+    fi
+
+    sudo rm -rf "$temp_out_path" || die "Could not remove temp directory $temp_out_path"
 
     if [ ! -f "$out_path/dotnet" ]; then
         die "Extraction failed: dotnet binary missing at $out_path/dotnet"
@@ -79,19 +90,20 @@ copy_files_or_dirs_from_list() {
     local override_switch
     override_switch="$(get_cp_options "$override")" || die "Could not determine cp options"
 
-    cat | uniq | while read -r file_path; do
+    local file_path
+    while read -r file_path; do
         local path
         path="$(remove_beginning_slash "${file_path#"$root_path"}")"
         local target="$out_path/$path"
         if [ "$override" = true ] || ! { [ -d "$target" ] || [ -e "$target" ]; }; then
-            sudo mkdir -p "$out_path/$(dirname "$path")"
+            sudo mkdir -p "$out_path/$(dirname "$path")" || return 1
             if [ -d "$target" ]; then
-                sudo rm -rf "$target"
+                sudo rm -rf "$target" || return 1
             fi
             # shellcheck disable=SC2086
-            sudo cp -R $override_switch "$root_path/$path" "$target"
+            sudo cp -R $override_switch "$root_path/$path" "$target" || return 1
         fi
-    done
+    done < <(uniq)
 }
 
 # args:
