@@ -67,7 +67,7 @@ COMPOSE_FILE="$BASEDIR/docker-compose.yml"
 info "Copying scripts to containers"
 # Sort order: alphabetical, ascending, case-insensitive (roles and scripts)
 for ROLE in cleanup dependencies packages templates; do
-    for SCRIPT in install-dotnet optimise-git setup-certificates setup-git setup-gpg; do
+    for SCRIPT in install-dotnet optimise-git setup-certificates setup-git setup-gpg updater-common; do
         cp "$BASEDIR/scripts/$SCRIPT" "$BASEDIR/$ROLE/" || die "Could not copy $SCRIPT to $ROLE"
     done
 done

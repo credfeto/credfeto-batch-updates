@@ -9,6 +9,7 @@ COPY optimise-git .
 COPY setup-git .
 COPY setup-gpg .
 COPY setup-certificates .
+COPY updater-common .
 COPY certs ./certs
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
