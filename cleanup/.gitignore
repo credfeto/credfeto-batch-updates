@@ -3,4 +3,5 @@ optimise-git
 setup-certificates
 setup-git
 setup-gpg
+updater-common
 certs/
