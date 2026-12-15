@@ -43,6 +43,7 @@ jobs:
           cp "$SCRIPTS/setup-certificates" "$APP"
           cp "$SCRIPTS/setup-git" "$APP"
           cp "$SCRIPTS/setup-gpg" "$APP"
+          cp "$SCRIPTS/updater-common" "$APP"
           mkdir -p "$APP/certs"
           cp "${GITHUB_WORKSPACE}/nuget/certs"/*.crt "$APP/certs/"
 

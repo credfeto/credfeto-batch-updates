@@ -1,0 +1,80 @@
+#! /bin/bash
+# Shared helpers for the role updaters; requires DOTNET_ROOT and HOME to be
+# set by the sourcing updater before install_repo_tools is called.
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+    printf '\033[31m✗\033[0m updater-common must be sourced, not executed directly\n' >&2
+    exit 1
+fi
+
+die() {
+    printf '\n\033[31m✗\033[0m %s\n' "$*" >&2
+    exit 1
+}
+
+success() {
+    printf '\n\033[32m✓\033[0m %s\n' "$*"
+}
+
+info() {
+    printf '\n\033[32m→\033[0m %s\n' "$*"
+}
+
+# Returns 1 when the command fails and 2 when only tee fails.
+run_logged() {
+  local log_file="$1"
+  shift
+  "$@" 2>&1 | tee "$log_file"
+  local pipe_status=("${PIPESTATUS[@]}")
+  [ "${pipe_status[0]}" -eq 0 ] || return 1
+  [ "${pipe_status[1]}" -eq 0 ] || return 2
+}
+
+# args:
+# log_base - $1 (log file path without extension)
+rotate_logs() {
+  local log_base="$1"
+  local log_file="${log_base}.log"
+  local last_log_file1="${log_base}.old"
+  local last_log_file2="${log_base}.old.1"
+  local last_log_file3="${log_base}.old.2"
+  local last_log_file4="${log_base}.old.3"
+  local release_log_file="${log_base}.release.log"
+
+  info "Rotating log files"
+  [ -f "${log_file}" ] && grep RELEASE "${log_file}" >> "${release_log_file}"
+  [ -f "${last_log_file4}" ] && [ -f "${last_log_file3}" ] && rm "${last_log_file4}"
+  [ -f "${last_log_file3}" ] && [ -f "${last_log_file2}" ] && mv "${last_log_file3}" "${last_log_file4}"
+  [ -f "${last_log_file2}" ] && [ -f "${last_log_file1}" ] && mv "${last_log_file2}" "${last_log_file3}"
+  [ -f "${last_log_file1}" ] && [ -f "${log_file}" ] && mv "${last_log_file1}" "${last_log_file2}"
+  [ -f "${log_file}" ] && mv "${log_file}" "${last_log_file1}"
+  # Missing files on a first run are expected, so the && chains above must not
+  # become the function's status.
+  return 0
+}
+
+# args:
+# log_base - $1 (log file path without extension)
+install_repo_tools() {
+  local log_base="$1"
+
+  info "Installing updater tool"
+  {
+    info "Installing Credfeto.DotNet.Repo.Tools.Cmd"
+    date
+    [ ! -f "$HOME/dotnet-tools.json" ] && "$DOTNET_ROOT/dotnet" new tool-manifest
+    # Only the update's status decides whether the group, and so pipe_status[0], fails:
+    # install's result is ignored because it may fail when the tool is already installed.
+    "$DOTNET_ROOT/dotnet" tool install --local Credfeto.DotNet.Repo.Tools.Cmd
+    "$DOTNET_ROOT/dotnet" tool update --local Credfeto.DotNet.Repo.Tools.Cmd
+    local tool_update_status=$?
+    "$DOTNET_ROOT/dotnet" tool list
+    date
+    [ "$tool_update_status" -eq 0 ]
+  }  2>&1 | tee "${log_base}.install"
+  local pipe_status=("${PIPESTATUS[@]}")
+  [ "${pipe_status[0]}" -eq 0 ] || die "Tool install failed"
+  [ "${pipe_status[1]}" -eq 0 ] || die "Tool install failed (tee)"
+
+  info "Checking Credfeto.DotNet.Repo.Tools.Cmd is installed..."
+  "$DOTNET_ROOT/dotnet" tool list --local | grep -qi "credfeto.dotnet.repo.tools.cmd" || die "Credfeto.DotNet.Repo.Tools.Cmd is not installed"
+}
