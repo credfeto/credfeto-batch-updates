@@ -24,7 +24,7 @@ if [ -f "$GPG_KEY_FILE" ]; then
 fi
 
 # disable gpg commit signing
-git config --global commit.gpgsign false
+git config --global commit.gpgsign false || die "Could not disable signing"
 
 GIT_USER=$(git config --global user.email)
 [ -z "$GIT_USER" ] && die "Git user email not defined"
