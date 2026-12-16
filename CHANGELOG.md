@@ -39,6 +39,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Set persist-credentials: false on repo-owned actions/checkout steps
 - scripts/install-dotnet fails on find/sort/copy pipeline, mkdir, rm or cp errors (#78)
 - setup-gpg: check the exit status of the initial commit.gpgsign config write (#77)
+- setup-git: check git config failures and stop with a clear message
 ### Changed
 - Push dev container images to ghcr.io/credfeto instead of the private registry; compose updated
 - Each updater runs remote prune, reflog expire and gc at most weekly, on its own GIT_OPTIMIZE_DAY
