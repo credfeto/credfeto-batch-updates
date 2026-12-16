@@ -15,6 +15,7 @@ info() {
 
 GPG_KEY_FILE=$1
 [ -z "$GPG_KEY_FILE" ] && die "GPG Key file not specified"
+command -v gpg >/dev/null 2>&1 || die "gpg binary not found in PATH"
 
 gpg --list-keys || die "Could not list public keys"
 gpg --list-secret-keys || die "Could not list secret keys"
@@ -38,6 +39,13 @@ if [ -z "$GPG_KEY_ID" ]; then
   info "Disabling commit signing"
   git config --global commit.gpgsign false || die "Could not disable signing"
 else
+  gpg --list-secret-keys "$GPG_KEY_ID" >/dev/null 2>&1 || die "GPG key $GPG_KEY_ID for $GIT_USER is not in the secret keyring"
+
+  info "Testing GPG signing with key $GPG_KEY_ID"
+  if ! GPG_SIGN_ERROR=$(echo test | gpg --batch --yes --local-user "$GPG_KEY_ID" --detach-sign --armor 2>&1 >/dev/null); then
+    die "GPG test signing with key $GPG_KEY_ID failed: $GPG_SIGN_ERROR"
+  fi
+
   info "Enabling commit signing"
   git config --global user.signingkey "$GPG_KEY_ID" || die "Could not set key"
   git config --global commit.gpgsign true || die "Could not enable signing"

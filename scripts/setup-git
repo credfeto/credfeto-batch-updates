@@ -42,4 +42,27 @@ git config --global url."git@github.com:".insteadOf "https://github.com/" || die
 git config --global url."git@gitlab.com:".insteadOf "https://gitlab.com/" || die "Failed to set url.git@gitlab.com:.insteadOf"
 git config --global url."git@bitbucket.org:".insteadOf "https://bitbucket.org/" || die "Failed to set url.git@bitbucket.org:.insteadOf"
 
+# Verify SSH authentication to GitHub; it exits 1 even on success, so judge by the output.
+command -v ssh >/dev/null 2>&1 || die "ssh binary not found in PATH (is openssh-client installed?)"
+
+info "Testing SSH connectivity to GitHub"
+SSH_OUTPUT=$(ssh -o BatchMode=yes -o ConnectTimeout=10 -T git@github.com 2>&1)
+case "$SSH_OUTPUT" in
+  *"successfully authenticated"*)
+    info "SSH authentication to GitHub succeeded"
+    ;;
+  *"Host key verification failed"*)
+    die "SSH host key verification for github.com failed: add github.com to known_hosts"
+    ;;
+  *"Permission denied (publickey)"*)
+    die "SSH key rejected by GitHub: check the key is loaded and registered with the GitHub account"
+    ;;
+  *"Could not resolve hostname"*|*"Connection timed out"*|*"Network is unreachable"*)
+    die "Could not reach github.com over SSH (network problem): $SSH_OUTPUT"
+    ;;
+  *)
+    die "SSH connectivity check to GitHub failed: $SSH_OUTPUT"
+    ;;
+esac
+
 success "Git configured"
