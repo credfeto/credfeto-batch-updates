@@ -19,6 +19,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 ### Added
 - scripts/clear-nuget-cache empties every NuGet local folder so the next restore starts clean
 - Updater containers are memory-capped: 80% of host RAM each (override: UPDATER_MEM_LIMIT)
+- Validate GPG signing and SSH connectivity to GitHub at container startup (#48)
 ### Fixed
 - egress takes a lock and uses a unique temp file, so concurrent runs no longer FileNotFoundError
 - Egress firewall is one nftables table loaded atomically, so a killed reload can't cut the host
