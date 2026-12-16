@@ -47,6 +47,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - optimise-git: skip .git/objects and match files only when clearing stale locks
 - Updater images now built on debian:trixie-slim (pinned) instead of dotnet runtime-deps noble
 - Shared the common install and update logic between the four updaters
+- Use shared ./.github/actions/commit instead of git-auto-commit-action in egress ranges workflow
 ### Deprecated
 ### Removed
 ### Deployment Changes
