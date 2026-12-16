@@ -39,8 +39,6 @@ if [ -z "$GPG_KEY_ID" ]; then
   info "Disabling commit signing"
   git config --global commit.gpgsign false || die "Could not disable signing"
 else
-  gpg --list-secret-keys "$GPG_KEY_ID" >/dev/null 2>&1 || die "GPG key $GPG_KEY_ID for $GIT_USER is not in the secret keyring"
-
   info "Testing GPG signing with key $GPG_KEY_ID"
   if ! GPG_SIGN_ERROR=$(echo test | gpg --batch --yes --local-user "$GPG_KEY_ID" --detach-sign --armor 2>&1 >/dev/null); then
     die "GPG test signing with key $GPG_KEY_ID failed: $GPG_SIGN_ERROR"
