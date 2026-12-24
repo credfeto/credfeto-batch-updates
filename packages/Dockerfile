@@ -20,6 +20,9 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # The libraries the .NET runtime needs (formerly supplied by the
 # mcr.microsoft.com/dotnet/runtime-deps image) are listed explicitly:
 # libc6, libgcc-s1, libicu76, libssl3t64, libstdc++6, tzdata, zlib1g.
+# Package versions are not pinned (DL3008): Debian replaces revisions in
+# place, so an exact pin would break the build on every base image update.
+# hadolint ignore=DL3008
 RUN \
     sed -i 's/^Components: main$/Components: main contrib/' /etc/apt/sources.list.d/debian.sources && \
     grep -q '^Components: main contrib$' /etc/apt/sources.list.d/debian.sources && \
@@ -45,7 +48,8 @@ RUN \
         tzdata \
         zlib1g && \
     apt-get autoremove -y && \
-    apt-get clean
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
 
 # Fail the build immediately if any of these did not actually get installed
 # (e.g. a Recommends silently dropped by --no-install-recommends), rather
