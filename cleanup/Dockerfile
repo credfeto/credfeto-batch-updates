@@ -1,4 +1,4 @@
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 WORKDIR /usr/src/app
 
@@ -46,7 +46,8 @@ RUN \
         tzdata \
         zlib1g && \
     apt-get autoremove -y && \
-    apt-get clean
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
 
 # Fail the build immediately if any of these did not actually get installed
 # (e.g. a Recommends silently dropped by --no-install-recommends), rather

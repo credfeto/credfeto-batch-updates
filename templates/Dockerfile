@@ -46,7 +46,8 @@ RUN \
         tzdata \
         zlib1g && \
     apt-get autoremove -y && \
-    apt-get clean
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
 
 # Fail the build immediately if any of these did not actually get installed
 # (e.g. a Recommends silently dropped by --no-install-recommends), rather
